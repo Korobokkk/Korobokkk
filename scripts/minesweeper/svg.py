@@ -1,7 +1,8 @@
-"""Static, self-contained light and dark calendar images."""
+"""Self-contained light and dark calendar images with a static fallback."""
 
 import xml.etree.ElementTree as ET
 
+from .animation import add_animation, plan_animation
 from .board import Board, LEVELS, period_start
 
 
@@ -30,6 +31,7 @@ def render_svg(board: Board, theme: str) -> str:
     grid, sums = board.grid, board.sums
     username, as_of = board.username, board.as_of
     flag_count = len(board.flags)
+    timeline = plan_animation(board)
     # All days have tooltips, but only printed numbers affect the cell size.
     largest = max((sums[pos] for pos, day in grid.items() if day.count == 0), default=0)
     digits = len(str(largest))
@@ -54,7 +56,8 @@ def render_svg(board: Board, theme: str) -> str:
     ET.SubElement(root, "desc", {"id": "calendar-description"}).text = (
         f"GitHub contributions from {period_start(as_of)} to {as_of}. "
         "Green cells show activity. Numbers in empty cells sum the contributions "
-        "in their eight surrounding cells. Red flags mark a daily selection of active days."
+        "in their eight surrounding cells. Red flags mark a daily selection of active days. "
+        f"Flagged days: {flag_count}."
     )
     ET.SubElement(root, "rect", {
         "x": ".5", "y": ".5", "width": str(width - 1), "height": str(height - 1),
@@ -73,8 +76,10 @@ def render_svg(board: Board, theme: str) -> str:
     noun = "contribution" if total == 1 else "contributions"
     text_at(16, 23, f"{total:,} {noun} in the last 365 days", 18, ink, **{"font-weight": "600"})
     ET.SubElement(root, "use", {"href": "#flag", "transform": f"translate({width - 102} 12) scale(1.5)"})
-    text_at(width - 76, 23, f"{flag_count} {'flag' if flag_count == 1 else 'flags'}",
-            15, ink, **{"font-weight": "600"})
+    for start, count in timeline.counts.items():
+        text_at(width - 76, 23, f"{count} {'flag' if count == 1 else 'flags'}", 15, ink,
+                **{"font-weight": "600", "class": f"counter count{start}",
+                   "opacity": "1" if count == flag_count else "0", "aria-hidden": "true"})
 
     # Prefer a full month over a short initial fragment. Keep the last
     # label inside the frame even when the month starts in the last week.
@@ -92,6 +97,7 @@ def render_svg(board: Board, theme: str) -> str:
     square = {"width": str(cell), "height": str(cell), "rx": "2.5"}
     # Reserve 0.62 em per digit for a typical system monospace font.
     size = min(12, (cell - 1) / (0.62 * digits))
+    centers = {}
     for (x, y), day in sorted(grid.items()):
         surrounding = sums[x, y]
         group = ET.SubElement(root, "g", {
@@ -104,6 +110,7 @@ def render_svg(board: Board, theme: str) -> str:
             f"{day.date}: {day.count} {noun}. Surrounding contributions: {surrounding}."
         )
         px, py = left + x * pitch, top + y * pitch
+        centers[x, y] = (px + cell / 2, py + cell / 2)
         ET.SubElement(group, "rect", {
             **square, "x": str(px), "y": str(py), "fill": palette[LEVELS.index(day.level)],
             "stroke": border, "stroke-width": ".4",
@@ -112,10 +119,12 @@ def render_svg(board: Board, theme: str) -> str:
             group.set("data-flagged", "true")
             tooltip.text += " Flagged."
             ET.SubElement(group, "use", {
+                "class": f"reveal at{timeline.reveals[x, y]}",
                 "href": "#flag", "transform": f"translate({px} {py}) scale({cell / 14:.4g})",
             })
         elif day.count == 0 and surrounding:
             ET.SubElement(group, "text", {
+                "class": f"reveal at{timeline.reveals[x, y]}",
                 "x": str(px + cell / 2), "y": str(py + cell / 2),
                 "text-anchor": "middle", "dominant-baseline": "central",
                 "font-size": f"{size:.1f}", "font-weight": "600", "fill": ink,
@@ -131,5 +140,6 @@ def render_svg(board: Board, theme: str) -> str:
             **square, "x": str(legend_x + i * pitch), "y": str(footer_y - cell / 2), "fill": color,
         })
     text_at(legend_x + 5 * pitch + 6, footer_y, "More")
+    add_animation(root, timeline, centers, ink, background)
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode") + "\n"

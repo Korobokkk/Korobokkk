@@ -1,5 +1,3 @@
-<img align="right" src="assets/korobok.svg" width="80" alt="A green box with a check mark" />
-
 ## Manual & Automation QA · Python
 
 Testing software, writing Python, and exploring different areas of development.<br>
@@ -62,11 +60,8 @@ Some of my work lives in private repositories.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://korobokkk.github.io/Korobokkk/contribution-minesweeper-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="https://korobokkk.github.io/Korobokkk/contribution-minesweeper-light.svg" />
-  <img alt="GitHub contribution calendar with daily red flags on active days and surrounding contribution totals on empty days." src="https://korobokkk.github.io/Korobokkk/contribution-minesweeper-light.svg" width="100%" />
+  <img alt="Contribution calendar" src="https://korobokkk.github.io/Korobokkk/contribution-minesweeper-light.svg" width="100%" />
 </picture>
-
-Green cells show GitHub contributions. Numbers in empty cells show the total contributions in the eight surrounding cells. Red flags mark a random selection of active days and change daily.<br>
-[View full size ↗](https://korobokkk.github.io/Korobokkk/)
 
 ### Certificates
 
