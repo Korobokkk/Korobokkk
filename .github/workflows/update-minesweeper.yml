@@ -1,0 +1,80 @@
+name: Update contribution minesweeper
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/generate_minesweeper.py'
+      - 'scripts/minesweeper/**'
+      - '.github/workflows/update-minesweeper.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contribution-minesweeper
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Test calendar calculations and rendering
+        run: python -m unittest discover -s tests -v
+
+      - name: Restore the last flag count from Pages
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/calendar"
+          image=contribution-minesweeper-light.svg
+          status=$(curl --silent --show-error --location --retry 2 --max-time 30 \
+            --output "$RUNNER_TEMP/previous.svg" --write-out '%{http_code}' \
+            "https://korobokkk.github.io/Korobokkk/$image?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          case "$status" in
+            200) mv "$RUNNER_TEMP/previous.svg" "$RUNNER_TEMP/calendar/$image" ;;
+            404) echo "First deployment, no flag history yet." ;;
+            *) echo "Cannot read the previous snapshot (HTTP $status)." >&2; exit 1 ;;
+          esac
+
+      - name: Fetch contributions and refresh daily flags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m scripts.minesweeper.daily --username Korobokkk --output-dir "$RUNNER_TEMP/calendar"
+
+      - name: Add the full-size calendar view
+        run: cp scripts/minesweeper/index.html "$RUNNER_TEMP/calendar/"
+
+      - name: Package the calendar for Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/calendar
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy calendar
+        id: deployment
+        uses: actions/deploy-pages@v5
